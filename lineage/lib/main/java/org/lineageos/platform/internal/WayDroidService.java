@@ -769,6 +769,15 @@ public class WayDroidService extends LineageSystemService {
         public int removeApp(String packageName) {
             final PackageInstaller packageInstaller = mPm.getPackageInstaller();
             try {
+                // PackageManager refuses to remove a preinstalled app that has
+                // no update, but only later and in its own log; the caller would
+                // see success. Report it at once.
+                final ApplicationInfo appInfo = mPm.getApplicationInfo(packageName, 0);
+                if ((appInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0
+                        && (appInfo.flags & ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0) {
+                    Log.w(TAG, "Not uninstalling preinstalled " + packageName);
+                    return -1;
+                }
                 // Create a PendingIntent and use it to generate the IntentSender.
                 // Since Android 12 it must state its mutability, and a mutable
                 // one must be explicit since Android 14, as in installApp.
