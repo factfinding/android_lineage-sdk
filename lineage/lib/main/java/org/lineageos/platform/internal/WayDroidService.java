@@ -767,19 +767,26 @@ public class WayDroidService extends LineageSystemService {
 
         @Override
         public int removeApp(String packageName) {
-          final PackageInstaller packageInstaller = mPm.getPackageInstaller();
+            final PackageInstaller packageInstaller = mPm.getPackageInstaller();
+            try {
+                // Create a PendingIntent and use it to generate the IntentSender.
+                // Since Android 12 it must state its mutability, and a mutable
+                // one must be explicit since Android 14, as in installApp.
+                Intent broadcastIntent = new Intent(BROADCAST_ACTION_UNINSTALL);
+                broadcastIntent.setPackage(mContext.getPackageName());
+                PendingIntent pendingIntent = PendingIntent.getBroadcast(
+                        mContext, // context
+                        0, // arbitary
+                        broadcastIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+                mPm.setInstallerPackageName(packageName, mContext.getPackageName());
+                packageInstaller.uninstall(packageName, pendingIntent.getIntentSender());
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to uninstall " + packageName, e);
+                return -1;
+            }
 
-          mPm.setInstallerPackageName(packageName, mContext.getPackageName());
-          // Create a PendingIntent and use it to generate the IntentSender
-          Intent broadcastIntent = new Intent(BROADCAST_ACTION_UNINSTALL);
-          PendingIntent pendingIntent = PendingIntent.getBroadcast(
-                  mContext, // context
-                  0, // arbitary
-                  broadcastIntent,
-                  PendingIntent.FLAG_UPDATE_CURRENT);
-          packageInstaller.uninstall(packageName, pendingIntent.getIntentSender());
-
-          return 0;
+            return 0;
         }
 
         @Override
